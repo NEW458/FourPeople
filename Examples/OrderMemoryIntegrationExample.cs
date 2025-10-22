@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using DaemonDemo.Core;
+using MyWpfApp.Core;
 using MyWpfApp.Algorithms;
 using MyWpfApp.Services;
 

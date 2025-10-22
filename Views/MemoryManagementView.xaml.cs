@@ -7,7 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using MyWpfApp.Algorithms;
-using DaemonDemo.Core;
+using MyWpfApp.Core;
 using MyWpfApp.Services;
 
 namespace MyWpfApp.Views

@@ -22,7 +22,7 @@ namespace MyWpfApp
         private StackPanel? _processSchedulingPanelInstance;
         private StackPanel? _diskSchedulingPanelInstance;
         private StackPanel? _philosopherDiningPanelInstance;
-        private StackPanel? _daemonProcessPanelInstance; // 🆕 守护进程面板实例
+        private UserControl? _daemonProcessPanelInstance; // 🆕 守护进程面板实例
 
         public MainWindow()
         {
@@ -116,7 +116,7 @@ namespace MyWpfApp
             // 使用缓存实例，如果不存在则创建
             if (_daemonProcessPanelInstance == null)
             {
-                _daemonProcessPanelInstance = CreateDaemonProcessPanel();
+                _daemonProcessPanelInstance = new Views.DaemonProcessPanel();
             }
             ContentArea.Children.Add(_daemonProcessPanelInstance);
         }

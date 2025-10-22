@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using DaemonDemo.Core;
+using MyWpfApp.Core;
 using MyWpfApp.Algorithms;
 using MyWpfApp.Interfaces;
 

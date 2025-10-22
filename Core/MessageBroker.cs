@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace DaemonDemo.Core
+namespace MyWpfApp.Core
 {
     public class MessageBroker
     {

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 
-namespace DaemonDemo.Core
+namespace MyWpfApp.Core
 {
     public class LogManagerModule
     {

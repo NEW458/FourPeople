@@ -1,10 +1,10 @@
-﻿using DaemonDemo.Core;
+﻿using MyWpfApp.Core;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DaemonDemo.Core
+namespace MyWpfApp.Core
 {
     public sealed class DaemonProcess
     {

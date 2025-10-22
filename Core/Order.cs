@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DaemonDemo.Core
+namespace MyWpfApp.Core
 {
     // ===================================
     // 订单状态枚举：Scene1~Scene5 对应不同场景
@@ -55,6 +55,7 @@ namespace DaemonDemo.Core
         public int CarID { get; set; } // 车辆ID，从1开始
         public CarStatus Status { get; set; } // 当前车辆状态
         public int WorkStatus { get; set; }   // 可用于路线进度或派送状态
+        public int BatteryLevel { get; set; } // 电池电量百分比（0-100）
     }
 
     // ===================================
