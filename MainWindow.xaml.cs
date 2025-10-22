@@ -18,8 +18,8 @@ namespace MyWpfApp
     {
         // 🆕 添加 View 实例缓存，实现单例模式
         private Views.MemoryManagementView? _memoryManagementViewInstance;
+        private Views.BankerAlgorithmView? _bankerAlgorithmViewInstance;
         private StackPanel? _processSchedulingPanelInstance;
-        private StackPanel? _bankerAlgorithmPanelInstance;
         private StackPanel? _diskSchedulingPanelInstance;
         private StackPanel? _philosopherDiningPanelInstance;
         private StackPanel? _daemonProcessPanelInstance; // 🆕 守护进程面板实例
@@ -72,11 +72,11 @@ namespace MyWpfApp
             ClearContentArea();
             
             // 🆕 使用缓存实例，如果不存在则创建
-            if (_bankerAlgorithmPanelInstance == null)
+            if (_bankerAlgorithmViewInstance == null)
             {
-                _bankerAlgorithmPanelInstance = CreateBankerAlgorithmPanel();
+                _bankerAlgorithmViewInstance = new Views.BankerAlgorithmView();
             }
-            ContentArea.Children.Add(_bankerAlgorithmPanelInstance);
+            ContentArea.Children.Add(_bankerAlgorithmViewInstance);
         }
 
         private void BtnDiskScheduling_Click(object sender, RoutedEventArgs e)
