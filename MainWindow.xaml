@@ -1,0 +1,420 @@
+<Window x:Class="MyWpfApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:MyWpfApp"
+        mc:Ignorable="d"
+        Title="操作系统算法模拟器" Height="800" Width="1200"
+        WindowStartupLocation="CenterScreen"
+        Background="#FAFAFA">
+    
+    <Window.Resources>
+        <!-- Material Design 菜单按钮样式 -->
+        <Style x:Key="MenuButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Margin" Value="8,4"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="#212121"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" 
+                                Background="{TemplateBinding Background}" 
+                                CornerRadius="8" 
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" 
+                                            VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background">
+                                    <Setter.Value>
+                                        <SolidColorBrush Color="#6200EE" Opacity="0.08"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background">
+                                    <Setter.Value>
+                                        <SolidColorBrush Color="#6200EE" Opacity="0.16"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Material Design 卡片样式 -->
+        <Style x:Key="MaterialCard" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="24"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="20" 
+                                    ShadowDepth="2" 
+                                    Direction="270" 
+                                    Color="#000000" 
+                                    Opacity="0.1"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Material Design 功能卡片样式 -->
+        <Style x:Key="FeatureCard" TargetType="Border">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="24"/>
+            <Setter Property="Margin" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="16" 
+                                    ShadowDepth="2" 
+                                    Direction="270" 
+                                    Color="#000000" 
+                                    Opacity="0.12"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 渐变动画 -->
+        <Storyboard x:Key="CardHoverAnimation">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                           From="0" To="-4" Duration="0:0:0.2"/>
+        </Storyboard>
+        <Storyboard x:Key="CardLeaveAnimation">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                           From="-4" To="0" Duration="0:0:0.2"/>
+        </Storyboard>
+    </Window.Resources>
+    
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="80"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="40"/>
+        </Grid.RowDefinitions>
+        
+        <!-- Material Design 标题栏 - 🆕 无色透明磨砂玻璃效果 -->
+        <Border Grid.Row="0">
+            <!-- 透明背景 + 白色半透明磨砂 -->
+            <Border.Background>
+                <SolidColorBrush Color="White" Opacity="0.15"/>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Direction="270" 
+                                Color="#000000" Opacity="0.15"/>
+            </Border.Effect>
+            
+            <Grid>
+                <!-- 磨砂玻璃层 - 多层叠加营造透明玻璃质感 -->
+                <Border>
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="White" Offset="0" />
+                            <GradientStop Color="Transparent" Offset="0.5" />
+                            <GradientStop Color="White" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Opacity>0.12</Border.Opacity>
+                </Border>
+                
+                <!-- 内容层 -->
+                <Grid Margin="32,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="White" 
+                                Width="48" Height="48" 
+                                CornerRadius="24" 
+                                Margin="0,0,16,0">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="1" Direction="270" 
+                                                Color="#000000" Opacity="0.2"/>
+                            </Border.Effect>
+                            <TextBlock Text="OS" 
+                                      FontSize="20" 
+                                      FontWeight="Bold" 
+                                      HorizontalAlignment="Center" 
+                                      VerticalAlignment="Center">
+                                <TextBlock.Foreground>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#64B5F6" Offset="0"/>
+                                        <GradientStop Color="#42A5F5" Offset="0.5"/>
+                                        <GradientStop Color="#2196F3" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </TextBlock.Foreground>
+                            </TextBlock>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="操作系统算法模拟器" 
+                                      FontSize="24" 
+                                      FontWeight="Medium" 
+                                      Foreground="#424242">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" 
+                                                    Color="White" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                            <TextBlock Text="Operating System Algorithm Simulator" 
+                                      FontSize="12" 
+                                      Foreground="#757575" 
+                                      Margin="0,2,0,0">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="2" ShadowDepth="1" Direction="270" 
+                                                    Color="White" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>           
+        
+        <!-- 主内容区域 -->
+        <Grid Grid.Row="1" Margin="24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            
+            <!-- Material Design 左侧导航 -->
+            <Border Grid.Column="0" 
+                    Style="{StaticResource MaterialCard}"
+                    Margin="0,0,16,0">
+                <StackPanel>
+                    <TextBlock Text="功能模块" 
+                              FontSize="20" 
+                              FontWeight="SemiBold" 
+                              Foreground="#212121" 
+                              Margin="8,0,0,24"/>
+                    
+                    <Button Name="btnProcessScheduling" 
+                            Content="🔄 进程调度" 
+                            Style="{StaticResource MenuButtonStyle}" 
+                            Click="BtnProcessScheduling_Click"/>
+                    
+                    <Button Name="btnMemoryManagement" 
+                            Content="💾 内存管理" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnMemoryManagement_Click"/>
+                    
+                    <Button Name="btnBankerAlgorithm" 
+                            Content="🏦 银行家算法" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnBankerAlgorithm_Click"/>
+                    
+                    <Button Name="btnDiskScheduling" 
+                            Content="💿 磁盘调度" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnDiskScheduling_Click"/>
+                    
+                    <Button Name="btnPhilosopherDining" 
+                            Content="🍽️ 哲学家进餐" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnPhilosopherDining_Click"/>
+                    
+                    <!-- 🆕 守护进程模块 -->
+                    <Button Name="btnDaemonProcess" 
+                            Content="👾 守护进程管理" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnDaemonProcess_Click"/>
+                    
+                    <Border Height="1" 
+                            Background="#E0E0E0" 
+                            Margin="8,24,8,24"/>
+                    
+                    <Button Name="btnSettings" 
+                            Content="⚙️ 设置" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnSettings_Click"/>
+                    
+                    <Button Name="btnAbout" 
+                            Content="ℹ️ 关于" 
+                            Style="{StaticResource MenuButtonStyle}"
+                            Click="BtnAbout_Click"/>
+                </StackPanel>
+            </Border>
+            
+            <!-- Material Design 右侧内容区域 -->
+            <Border Grid.Column="1" Style="{StaticResource MaterialCard}">
+                <Grid Name="ContentArea">
+                    <!-- 欢迎界面 -->
+                    <StackPanel Name="WelcomePanel" 
+                               HorizontalAlignment="Center" 
+                               VerticalAlignment="Center">
+                        <TextBlock Text="欢迎使用" 
+                                  FontSize="18" 
+                                  Foreground="#757575" 
+                                  HorizontalAlignment="Center" 
+                                  Margin="0,0,0,8"/>
+                        
+                        <TextBlock Text="操作系统算法模拟器" 
+                                  FontSize="36" 
+                                  FontWeight="SemiBold" 
+                                  Foreground="#212121" 
+                                  HorizontalAlignment="Center" 
+                                  Margin="0,0,0,16"/>
+                        
+                        <TextBlock Text="请从左侧菜单选择要使用的功能模块" 
+                                  FontSize="16" 
+                                  Foreground="#9E9E9E" 
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,48"/>
+                        
+                        <!-- Material Design 功能卡片 -->
+                        <Grid MaxWidth="800">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- 进程调度卡片 -->
+                            <Border Grid.Row="0" Grid.Column="0"
+                                    Background="#E8F5E9" 
+                                    Style="{StaticResource FeatureCard}"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <TranslateTransform/>
+                                </Border.RenderTransform>
+                                <StackPanel>
+                                    <TextBlock Text="🔄" 
+                                              FontSize="48" 
+                                              HorizontalAlignment="Center" 
+                                              Margin="0,0,0,16"/>
+                                    <TextBlock Text="进程调度" 
+                                              FontSize="18" 
+                                              FontWeight="SemiBold" 
+                                              Foreground="#2E7D32" 
+                                              HorizontalAlignment="Center"
+                                              Margin="0,0,0,8"/>
+                                    <TextBlock Text="Process Scheduling" 
+                                              FontSize="12" 
+                                              Foreground="#558B2F" 
+                                              HorizontalAlignment="Center"
+                                              Opacity="0.8"/>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- 内存管理卡片 -->
+                            <Border Grid.Row="0" Grid.Column="1"
+                                    Background="#E3F2FD" 
+                                    Style="{StaticResource FeatureCard}"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <TranslateTransform/>
+                                </Border.RenderTransform>
+                                <StackPanel>
+                                    <TextBlock Text="💾" 
+                                              FontSize="48" 
+                                              HorizontalAlignment="Center" 
+                                              Margin="0,0,0,16"/>
+                                    <TextBlock Text="内存管理" 
+                                              FontSize="18" 
+                                              FontWeight="SemiBold" 
+                                              Foreground="#1565C0" 
+                                              HorizontalAlignment="Center"
+                                              Margin="0,0,0,8"/>
+                                    <TextBlock Text="Memory Management" 
+                                              FontSize="12" 
+                                              Foreground="#1976D2" 
+                                              HorizontalAlignment="Center"
+                                              Opacity="0.8"/>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- 银行家算法卡片 -->
+                            <Border Grid.Row="1" Grid.Column="0"
+                                    Background="#FFF3E0" 
+                                    Style="{StaticResource FeatureCard}"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <TranslateTransform/>
+                                </Border.RenderTransform>
+                                <StackPanel>
+                                    <TextBlock Text="🏦" 
+                                              FontSize="48" 
+                                              HorizontalAlignment="Center" 
+                                              Margin="0,0,0,16"/>
+                                    <TextBlock Text="银行家算法" 
+                                              FontSize="18" 
+                                              FontWeight="SemiBold" 
+                                              Foreground="#E65100" 
+                                              HorizontalAlignment="Center"
+                                              Margin="0,0,0,8"/>
+                                    <TextBlock Text="Banker's Algorithm" 
+                                              FontSize="12" 
+                                              Foreground="#EF6C00" 
+                                              HorizontalAlignment="Center"
+                                              Opacity="0.8"/>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- 磁盘调度卡片 -->
+                            <Border Grid.Row="1" Grid.Column="1"
+                                    Background="#F3E5F5" 
+                                    Style="{StaticResource FeatureCard}"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <TranslateTransform/>
+                                </Border.RenderTransform>
+                                <StackPanel>
+                                    <TextBlock Text="💿" 
+                                              FontSize="48" 
+                                              HorizontalAlignment="Center" 
+                                              Margin="0,0,0,16"/>
+                                    <TextBlock Text="磁盘调度" 
+                                              FontSize="18" 
+                                              FontWeight="SemiBold" 
+                                              Foreground="#6A1B9A" 
+                                              HorizontalAlignment="Center"
+                                              Margin="0,0,0,8"/>
+                                    <TextBlock Text="Disk Scheduling" 
+                                              FontSize="12" 
+                                              Foreground="#7B1FA2" 
+                                              HorizontalAlignment="Center"
+                                              Opacity="0.8"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        
+        <!-- Material Design 状态栏 -->
+        <Border Grid.Row="2" Background="White">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="8" ShadowDepth="-1" Direction="90" 
+                                Color="#000000" Opacity="0.08"/>
+            </Border.Effect>
+            <Grid Margin="24,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Fill="#4CAF50" Margin="0,0,8,0"/>
+                    <TextBlock Name="StatusText" 
+                              Text="就绪" 
+                              Foreground="#616161" 
+                              FontSize="13"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+                
+                <TextBlock Text="v1.0.0" 
+                          Foreground="#BDBDBD" 
+                          FontSize="12"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
