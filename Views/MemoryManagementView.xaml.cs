@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using MyWpfApp.Algorithms;
 using MyWpfApp.Core;
 using MyWpfApp.Services;
@@ -27,6 +28,10 @@ namespace MyWpfApp.Views
         private OrderManagerModule? orderManager;
         private OrderMemoryIntegrationService? integrationService;
 
+        // 新增：定时监听器
+        private DispatcherTimer? autoAllocationTimer;
+        private bool isAutoAllocationEnabled = true; // 是否启用自动分配
+
         // Tab键调试功能
         private int tabPressCount = 0;
         private DateTime lastTabPressTime = DateTime.MinValue;
@@ -38,9 +43,11 @@ namespace MyWpfApp.Views
             InitializeComponent();
             InitializeMemoryManager();
             InitializeOrderManager(); // 新增：初始化订单管理
-            
+            StartAutoAllocationTimer(); // 启动自动分配定时器
+
             this.SizeChanged += MemoryManagementView_SizeChanged;
             this.KeyDown += MemoryManagementView_KeyDown;
+            this.Unloaded += MemoryManagementView_Unloaded; // 添加卸载事件处理
             this.Focusable = true;
             this.Focus();
         }
@@ -62,42 +69,155 @@ namespace MyWpfApp.Views
         private void InitializeMemoryManager()
         {
             memoryManager = new MemoryManager(1024);
-            
+
             allocationService = new MemoryAllocationService(
                 memoryManager,
                 MemoryAllocationService.AllocationAlgorithm.BestFit
             );
-            
+
             allocationService.PackageStatusChanged += OnPackageStatusChanged;
-            
+
             UpdateDisplay();
         }
 
         /// <summary>
-        /// 新增：初始化订单管理模块
+        /// 新增:初始化订单管理模块
         /// </summary>
         private void InitializeOrderManager()
         {
-            orderManager = new OrderManagerModule();
-            
-            // 初始化一些车辆和工人
-            for (int i = 1; i <= 5; i++)
-            {
-                orderManager.AddCar(new Car { CarID = i, Status = CarStatus.Useful, WorkStatus = 0 });
-            }
-            
-            for (int i = 2; i <= 6; i++)
-            {
-                orderManager.AddWorker(new Worker { WorkerID = i, WorkerStatus = true });
-            }
-            
+            // 🔧 修复：使用守护进程中已创建的 OrderManager 实例
+            orderManager = DaemonProcess.GetInstance().OrderManager;
+
             // 创建集成服务
             if (allocationService != null)
             {
                 integrationService = new OrderMemoryIntegrationService(orderManager, allocationService);
             }
-            
+
             UpdateOrderDisplay();
+        }
+
+        /// <summary>
+        /// 🆕 启动自动分配定时器（每3秒检测一次）
+        /// </summary>
+        private void StartAutoAllocationTimer()
+        {
+            if (autoAllocationTimer != null)
+            {
+                autoAllocationTimer.Stop();
+                autoAllocationTimer = null;
+            }
+
+            autoAllocationTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(3)
+            };
+
+            autoAllocationTimer.Tick += AutoAllocationTimer_Tick;
+            autoAllocationTimer.Start();
+
+            System.Diagnostics.Debug.WriteLine("[🔄 定时器] 自动分配定时器已启动（间隔: 3秒）");
+        }
+
+        /// <summary>
+        /// 🆕 定时器回调：自动检测并处理 Scene2 订单
+        /// </summary>
+        private void AutoAllocationTimer_Tick(object? sender, EventArgs e)
+        {
+            if (!isAutoAllocationEnabled || integrationService == null || orderManager == null)
+            {
+                return;
+            }
+
+            try
+            {
+                // 获取所有未分配内存的 Scene2 订单
+                var scene2Orders = orderManager.GetOrdersByScene(OrderStatus.Scene2);
+                var unallocatedOrders = scene2Orders
+                    .Where(o => !integrationService.GetOrdersWithMemory().Any(om => om.order.OrderID == o.OrderID))
+                    .ToList();
+
+                if (unallocatedOrders.Count > 0)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[🔄 定时器] 检测到 {unallocatedOrders.Count} 个待分配的 Scene2 订单");
+
+                    // 自动处理订单分配
+                    var result = integrationService.ProcessScene2OrdersAllocation();
+
+                    if (result.successCount > 0)
+                    {
+                        // 在UI线程中更新显示
+                        Dispatcher.Invoke(() =>
+                        {
+                            UpdateDisplay();
+                            UpdateOrderDisplay();
+
+                            // 在日志中显示结果（可选）
+                            string logMessage = $"\n[⏰ 自动收货] {DateTime.Now:HH:mm:ss}\n" +
+                                              $"成功: {result.successCount} | 失败: {result.failCount}\n" +
+                                              new string('-', 40);
+
+                            if (txtOrderList != null)
+                            {
+                                txtOrderList.Text = logMessage + "\n" + txtOrderList.Text;
+                            }
+                        });
+
+                        System.Diagnostics.Debug.WriteLine($"[✅ 定时器] 自动分配成功: {result.successCount}个，失败: {result.failCount}个");
+                    }
+                }
+                else
+                {
+                    // 没有待处理订单时，仅在Debug模式下输出
+                    // System.Diagnostics.Debug.WriteLine("[ℹ️ 定时器] 当前没有待分配的 Scene2 订单");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[❌ 定时器] 自动分配异常: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 🆕 停止自动分配定时器
+        /// </summary>
+        private void StopAutoAllocationTimer()
+        {
+            if (autoAllocationTimer != null)
+            {
+                autoAllocationTimer.Stop();
+                autoAllocationTimer = null;
+                System.Diagnostics.Debug.WriteLine("[⏸️ 定时器] 自动分配定时器已停止");
+            }
+        }
+
+        /// <summary>
+        /// 🆕 切换自动分配开关
+        /// </summary>
+        public void ToggleAutoAllocation(bool enabled)
+        {
+            isAutoAllocationEnabled = enabled;
+            System.Diagnostics.Debug.WriteLine($"[🔧 配置] 自动分配已{(enabled ? "启用" : "禁用")}");
+        }
+
+        /// <summary>
+        /// 🆕 公开接口：手动触发一次自动分配
+        /// </summary>
+        public (int successCount, int failCount, string summary) TriggerManualAllocation()
+        {
+            if (integrationService == null)
+            {
+                return (0, 0, "[!] 集成服务未初始化");
+            }
+
+            var result = integrationService.ProcessScene2OrdersAllocation();
+
+            Dispatcher.Invoke(() => {
+                UpdateDisplay();
+                UpdateOrderDisplay();
+            });
+
+            return result;
         }
 
         /// <summary>
@@ -123,7 +243,7 @@ namespace MyWpfApp.Views
             }
 
             bool success = allocationService.ReceivePackage(packageName, packageSize, out packageId, out resultMessage);
-            
+
             if (success)
             {
                 Dispatcher.Invoke(() => UpdateDisplay());
@@ -144,7 +264,7 @@ namespace MyWpfApp.Views
             }
 
             bool success = allocationService.ReleasePackage(packageId, out resultMessage);
-            
+
             if (success)
             {
                 Dispatcher.Invoke(() => UpdateDisplay());
@@ -158,28 +278,28 @@ namespace MyWpfApp.Views
             if (int.TryParse(txtMemorySize.Text, out int memorySize) && memorySize > 0)
             {
                 memoryManager = new MemoryManager(memorySize);
-                
+
                 // 重新创建分配服务
                 allocationService = new MemoryAllocationService(
                     memoryManager,
                     MemoryAllocationService.AllocationAlgorithm.BestFit
                 );
                 allocationService.PackageStatusChanged += OnPackageStatusChanged;
-                
+
                 // 🔧 修复：重新创建集成服务，使用新的 allocationService
                 if (orderManager != null)
                 {
                     integrationService = new OrderMemoryIntegrationService(orderManager, allocationService);
                 }
-                
+
                 ClearAnimationCache(); // 清除动画缓存
                 UpdateDisplay();
-                MessageBox.Show($"✓ 内存已初始化为 {memorySize} KB\n✓ 集成服务已更新", "初始化成功", 
+                MessageBox.Show($"✓ 内存已初始化为 {memorySize} KB\n✓ 集成服务已更新\n✓ 自动分配定时器运行中", "初始化成功",
                                MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                MessageBox.Show("⚠ 请输入有效的内存大小（大于0的整数）", "输入错误", 
+                MessageBox.Show("⚠ 请输入有效的内存大小（大于0的整数）", "输入错误",
                                MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -194,22 +314,22 @@ namespace MyWpfApp.Views
 
             if (!int.TryParse(txtJobSize.Text, out int jobSize) || jobSize <= 0)
             {
-                MessageBox.Show("⚠ 请输入有效的作业大小（大于0的整数）", "输入错误", 
+                MessageBox.Show("⚠ 请输入有效的作业大小（大于0的整数）", "输入错误",
                                MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             // 更新算法设置
-            allocationService.CurrentAlgorithm = cmbAlgorithm.SelectedIndex == 0 
-                ? MemoryAllocationService.AllocationAlgorithm.BestFit 
+            allocationService.CurrentAlgorithm = cmbAlgorithm.SelectedIndex == 0
+                ? MemoryAllocationService.AllocationAlgorithm.BestFit
                 : MemoryAllocationService.AllocationAlgorithm.FirstFit;
 
             // 使用接口接收包裹
             string processName = $"作业-{DateTime.Now:HHmmss}";
             bool success = allocationService.ReceivePackage(
-                processName, 
-                jobSize, 
-                out string processId, 
+                processName,
+                jobSize,
+                out string processId,
                 out string message
             );
 
@@ -235,7 +355,7 @@ namespace MyWpfApp.Views
 
             if (cmbProcessId.SelectedItem == null)
             {
-                MessageBox.Show("⚠ 请选择要释放的进程ID", "选择错误", 
+                MessageBox.Show("⚠ 请选择要释放的进程ID", "选择错误",
                                MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -246,7 +366,7 @@ namespace MyWpfApp.Views
             // 检查是否正在播放释放动画
             if (_releasingProcesses.Contains(processId))
             {
-                MessageBox.Show("⚠ 该进程正在释放中，请稍候", "提示", 
+                MessageBox.Show("⚠ 该进程正在释放中，请稍候", "提示",
                                MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -257,7 +377,7 @@ namespace MyWpfApp.Views
             {
                 // 标记为正在释放
                 _releasingProcesses.Add(processId);
-                
+
                 // 查找对应的Canvas容器
                 Canvas? packageContainer = null;
                 foreach (UIElement child in memoryCanvas.Children)
@@ -286,7 +406,7 @@ namespace MyWpfApp.Views
                         Dispatcher.Invoke(() =>
                         {
                             bool success = allocationService.ReleasePackage(processId, out string message);
-                            
+
                             // 从缓存中移除
                             _animatedProcesses.Remove(processId);
                             _releasingProcesses.Remove(processId);
@@ -308,7 +428,7 @@ namespace MyWpfApp.Views
                     // 如果没找到容器，直接释放（不播放动画）
                     _releasingProcesses.Remove(processId);
                     bool success = allocationService.ReleasePackage(processId, out string message);
-                    
+
                     if (success)
                     {
                         _animatedProcesses.Remove(processId);
@@ -324,7 +444,7 @@ namespace MyWpfApp.Views
             else
             {
                 // 进程ID不存在
-                MessageBox.Show($"⚠ 进程 {processId} 不存在", "错误", 
+                MessageBox.Show($"⚠ 进程 {processId} 不存在", "错误",
                                MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -358,15 +478,15 @@ namespace MyWpfApp.Views
                 return;
             }
 
-            var result = MessageBox.Show("⚠ 确定要重置内存管理器吗？这将清除所有分配记录。", 
+            var result = MessageBox.Show("⚠ 确定要重置内存管理器吗？这将清除所有分配记录。\n\n⚠️ 注意：自动分配定时器将继续运行",
                                        "确认重置", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            
+
             if (result == MessageBoxResult.Yes)
             {
                 memoryManager.Reset();
                 ClearAnimationCache(); // 清除动画缓存
                 UpdateDisplay();
-                MessageBox.Show("✓ 内存管理器已重置", "重置完成", 
+                MessageBox.Show("✓ 内存管理器已重置\n✓ 自动分配定时器仍在运行", "重置完成",
                                MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
@@ -384,7 +504,7 @@ namespace MyWpfApp.Views
 
             if (!int.TryParse(txtOrderCount.Text, out int count) || count <= 0 || count > 20)
             {
-                MessageBox.Show("[!] 请输入有效的订单数量（1-20）", "输入错误", 
+                MessageBox.Show("[!] 请输入有效的订单数量（1-20）", "输入错误",
                                MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -395,20 +515,20 @@ namespace MyWpfApp.Views
                 {
                     // 生成订单（默认Scene1）
                     var order = orderManager.GenerateOrder();
-                    
+
                     // 调试模式：直接转为Scene2状态
                     orderManager.UpdateOrderStatus(order.OrderID, OrderStatus.Scene2);
-                    
+
                     txtOrderList.Text += $"[+] 生成订单: {order.Name}, 大小={order.Size}KB, 优先级={order.Priority}, 状态=Scene2\n";
                 }
-                
+
                 UpdateOrderDisplay();
-                MessageBox.Show($"[+] 成功生成 {count} 个订单（Scene2状态）\n[i] 可以直接进行收货操作", "生成成功", 
+                MessageBox.Show($"[+] 成功生成 {count} 个订单（Scene2状态）\n[i] 可以直接进行收货操作", "生成成功",
                                MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"[X] 生成订单失败：{ex.Message}", "错误", 
+                MessageBox.Show($"[X] 生成订单失败：{ex.Message}", "错误",
                                MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -425,15 +545,15 @@ namespace MyWpfApp.Views
             }
 
             var result = integrationService.ProcessScene2OrdersAllocation();
-            
+
             txtOrderList.Text += $"\n{new string('=', 60)}\n";
             txtOrderList.Text += result.summary + "\n";
             txtOrderList.Text += $"{new string('=', 60)}\n\n";
-            
+
             UpdateDisplay();
             UpdateOrderDisplay();
-            
-            MessageBox.Show(result.summary, "📦 收货处理结果", MessageBoxButton.OK, 
+
+            MessageBox.Show(result.summary, "📦 收货处理结果", MessageBoxButton.OK,
                            result.successCount > 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
 
@@ -450,10 +570,10 @@ namespace MyWpfApp.Views
 
             // 获取需要释放的订单列表
             var ordersToRelease = integrationService.GetOrdersWithMemory();
-            
+
             if (ordersToRelease.Count == 0)
             {
-                MessageBox.Show("[i] 当前没有已分配内存的 Scene2 订单需要释放", "提示", 
+                MessageBox.Show("[i] 当前没有已分配内存的 Scene2 订单需要释放", "提示",
                                MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -501,7 +621,7 @@ namespace MyWpfApp.Views
                 {
                     // 使用 TaskCompletionSource 等待动画完成
                     var tcs = new TaskCompletionSource<bool>();
-                    
+
                     await Dispatcher.InvokeAsync(() =>
                     {
                         AnimatePackageExit(packageContainer, () => tcs.SetResult(true));
@@ -509,7 +629,7 @@ namespace MyWpfApp.Views
 
                     // 等待动画完成
                     await tcs.Task;
-                    
+
                     // 等待一小段时间，让视觉效果更流畅
                     await Task.Delay(50);
                 }
@@ -517,11 +637,11 @@ namespace MyWpfApp.Views
                 // 执行实际释放
                 bool success = false;
                 string message = "";
-                
+
                 await Dispatcher.InvokeAsync(() =>
                 {
                     success = integrationService.ReleaseMemoryForOrder(order.OrderID, out message);
-                    
+
                     if (success)
                     {
                         successCount++;
@@ -533,7 +653,7 @@ namespace MyWpfApp.Views
                         failCount++;
                         messages.Add($"[X] 订单 {order.OrderID}: {message}");
                     }
-                    
+
                     _releasingProcesses.Remove(processId);
                 });
             }
@@ -575,7 +695,7 @@ namespace MyWpfApp.Views
             }
 
             var result = integrationService.ProcessScene2OrdersAllocation();
-            
+
             Dispatcher.Invoke(() => {
                 UpdateDisplay();
                 UpdateOrderDisplay();
@@ -595,7 +715,7 @@ namespace MyWpfApp.Views
             }
 
             var result = integrationService.ProcessScene2OrdersRelease();
-            
+
             Dispatcher.Invoke(() => {
                 UpdateDisplay();
                 UpdateOrderDisplay();
@@ -615,7 +735,7 @@ namespace MyWpfApp.Views
             }
 
             var generatedOrders = new List<Order>();
-            
+
             for (int i = 0; i < count; i++)
             {
                 var order = orderManager.GenerateOrder();
@@ -624,7 +744,7 @@ namespace MyWpfApp.Views
             }
 
             Dispatcher.Invoke(() => UpdateOrderDisplay());
-            
+
             return generatedOrders;
         }
 
@@ -658,8 +778,8 @@ namespace MyWpfApp.Views
             // 在详细信息中显示集成统计
             if (integrationService != null)
             {
-                txtMemoryDetails.Text = integrationService.GetIntegrationStatistics() + "\n\n" + 
-                                       orderStatus + "\n" + 
+                txtMemoryDetails.Text = integrationService.GetIntegrationStatistics() + "\n\n" +
+                                       orderStatus + "\n" +
                                        memoryManager?.GetMemoryStatistics();
             }
         }
@@ -667,7 +787,7 @@ namespace MyWpfApp.Views
         private void UpdateDisplay()
         {
             if (memoryManager == null) return;
-            
+
             UpdateStatistics();
             UpdateProcessIdComboBox();
             UpdateMemoryVisualization();
@@ -677,23 +797,23 @@ namespace MyWpfApp.Views
         private void UpdateStatistics()
         {
             if (memoryManager == null) return;
-            
+
             lblTotalMemory.Text = $"{memoryManager.TotalMemorySize} KB";
             lblAllocatedMemory.Text = $"{memoryManager.AllocatedMemory} KB";
             lblFreeMemory.Text = $"{memoryManager.FreeMemory} KB";
-            
-            double utilization = memoryManager.TotalMemorySize > 0 
-                ? (double)memoryManager.AllocatedMemory / memoryManager.TotalMemorySize * 100 
+
+            double utilization = memoryManager.TotalMemorySize > 0
+                ? (double)memoryManager.AllocatedMemory / memoryManager.TotalMemorySize * 100
                 : 0;
             lblUtilization.Text = $"{utilization:F1}%";
-            
+
             lblFragmentCount.Text = memoryManager.GetFragmentCount().ToString();
         }
 
         private void UpdateProcessIdComboBox()
         {
             if (memoryManager == null) return;
-            
+
             cmbProcessId.Items.Clear();
             var processIds = memoryManager.GetAllocatedProcessIds();
             foreach (var processId in processIds)
@@ -705,13 +825,13 @@ namespace MyWpfApp.Views
         private void UpdateMemoryVisualization()
         {
             if (memoryManager == null) return;
-            
+
             memoryCanvas.Children.Clear();
 
             if (memoryManager.TotalMemorySize == 0) return;
 
             memoryCanvas.Width = canvasWidth;
-            
+
             double scale = canvasWidth / memoryManager.TotalMemorySize;
             double currentX = 0;
 
@@ -731,9 +851,9 @@ namespace MyWpfApp.Views
             foreach (var block in memoryManager.MemoryBlocks.OrderBy(b => b.StartAddress))
             {
                 double blockWidth = block.Size * scale;
-                
+
                 if (blockWidth < 2) continue;
-                
+
                 DrawShelfPackage(currentX, blockWidth, block);
 
                 currentX += blockWidth;
@@ -748,15 +868,15 @@ namespace MyWpfApp.Views
         private void DrawShelfPackage(double x, double width, Models.MemoryBlock block)
         {
             bool isAllocated = block.IsAllocated;
-            
-            Color mainColor = isAllocated ? 
+
+            Color mainColor = isAllocated ?
                 Color.FromRgb(244, 67, 54) :
                 Color.FromRgb(76, 175, 80);
-            
+
             Color darkColor = isAllocated ?
                 Color.FromRgb(198, 40, 40) :
                 Color.FromRgb(46, 125, 50);
-            
+
             Color lightColor = isAllocated ?
                 Color.FromRgb(255, 138, 128) :
                 Color.FromRgb(165, 214, 167);
@@ -957,7 +1077,7 @@ namespace MyWpfApp.Views
 
         // 缓存已经播放过动画的进程ID
         private readonly HashSet<string> _animatedProcesses = new HashSet<string>();
-        
+
         // 缓存正在释放动画的进程ID，避免重复触发
         private readonly HashSet<string> _releasingProcesses = new HashSet<string>();
 
@@ -972,7 +1092,7 @@ namespace MyWpfApp.Views
             var transformGroup = new TransformGroup();
             transformGroup.Children.Add(scaleTransform);
             transformGroup.Children.Add(translateTransform);
-            
+
             packageContainer.RenderTransform = transformGroup;
             packageContainer.RenderTransformOrigin = new Point(0.5, 0.5);
 
@@ -992,7 +1112,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(slideAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(slideAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(slideAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"));
             storyboard.Children.Add(slideAnimation);
 
@@ -1004,7 +1124,7 @@ namespace MyWpfApp.Views
                 Duration = TimeSpan.FromMilliseconds(400)
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(opacityAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(opacityAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(opacityAnimation,
                 new PropertyPath(UIElement.OpacityProperty));
             storyboard.Children.Add(opacityAnimation);
 
@@ -1021,7 +1141,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(scaleXAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleXAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleXAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"));
             storyboard.Children.Add(scaleXAnimation);
 
@@ -1038,7 +1158,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(scaleYAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleYAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleYAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"));
             storyboard.Children.Add(scaleYAnimation);
 
@@ -1057,7 +1177,7 @@ namespace MyWpfApp.Views
             var transformGroup = new TransformGroup();
             transformGroup.Children.Add(scaleTransform);
             transformGroup.Children.Add(translateTransform);
-            
+
             packageContainer.RenderTransform = transformGroup;
             packageContainer.RenderTransformOrigin = new Point(0.5, 0.5);
 
@@ -1076,7 +1196,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(slideAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(slideAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(slideAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"));
             storyboard.Children.Add(slideAnimation);
 
@@ -1088,7 +1208,7 @@ namespace MyWpfApp.Views
                 Duration = TimeSpan.FromMilliseconds(400)
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(opacityAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(opacityAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(opacityAnimation,
                 new PropertyPath(UIElement.OpacityProperty));
             storyboard.Children.Add(opacityAnimation);
 
@@ -1104,7 +1224,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(scaleXAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleXAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleXAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"));
             storyboard.Children.Add(scaleXAnimation);
 
@@ -1120,7 +1240,7 @@ namespace MyWpfApp.Views
                 }
             };
             System.Windows.Media.Animation.Storyboard.SetTarget(scaleYAnimation, packageContainer);
-            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleYAnimation, 
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(scaleYAnimation,
                 new PropertyPath("(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"));
             storyboard.Children.Add(scaleYAnimation);
 
@@ -1143,14 +1263,16 @@ namespace MyWpfApp.Views
         private void AddAddressRuler()
         {
             if (memoryManager == null) return;
-            
+
             double scale = canvasWidth / memoryManager.TotalMemorySize;
             int step = CalculateRulerStep(memoryManager.TotalMemorySize);
 
             var rulerLine = new Line
             {
-                X1 = 0, Y1 = 8,
-                X2 = canvasWidth, Y2 = 8,
+                X1 = 0,
+                Y1 = 8,
+                X2 = canvasWidth,
+                Y2 = 8,
                 Stroke = new SolidColorBrush(Color.FromRgb(158, 158, 158)),
                 StrokeThickness = 2
             };
@@ -1159,11 +1281,13 @@ namespace MyWpfApp.Views
             for (int addr = 0; addr <= memoryManager.TotalMemorySize; addr += step)
             {
                 double x = addr * scale;
-                
+
                 var tick = new Line
                 {
-                    X1 = x, Y1 = 2,
-                    X2 = x, Y2 = 14,
+                    X1 = x,
+                    Y1 = 2,
+                    X2 = x,
+                    Y2 = 14,
                     Stroke = new SolidColorBrush(Color.FromRgb(97, 97, 97)),
                     StrokeThickness = 2
                 };
@@ -1215,7 +1339,7 @@ namespace MyWpfApp.Views
                 e.Handled = true;
 
                 var now = DateTime.Now;
-                
+
                 if ((now - lastTabPressTime).TotalMilliseconds > TAB_TIMEOUT_MS)
                 {
                     tabPressCount = 1;
@@ -1248,6 +1372,27 @@ namespace MyWpfApp.Views
                 MessageBoxButton.OK,
                 MessageBoxImage.Information
             );
+        }
+
+        /// <summary>
+        /// 清理资源
+        /// </summary>
+        public void Cleanup()
+        {
+            StopAutoAllocationTimer();
+
+            if (allocationService != null)
+            {
+                allocationService.PackageStatusChanged -= OnPackageStatusChanged;
+            }
+        }
+
+        /// <summary>
+        /// 控件卸载时清理资源
+        /// </summary>
+        private void MemoryManagementView_Unloaded(object sender, RoutedEventArgs e)
+        {
+            Cleanup();
         }
     }
 }

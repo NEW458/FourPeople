@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MyWpfApp.Models;
@@ -172,7 +172,7 @@ namespace MyWpfApp.Algorithms
             message = "";
 
             var allocatedBlocks = memoryBlocks.Where(b => b.IsAllocated).OrderBy(b => b.StartAddress).ToList();
-            
+
             if (allocatedBlocks.Count == 0)
             {
                 message = "没有已分配的内存块，无需紧凑";
@@ -270,7 +270,7 @@ namespace MyWpfApp.Algorithms
             var stats = $"═══════════════════════════════════════════════════════\n";
             stats += $"                    内存统计信息\n";
             stats += $"═══════════════════════════════════════════════════════\n\n";
-            
+
             stats += $"📊 总体信息:\n";
             stats += $"  • 总内存大小: {totalMemorySize} KB\n";
             stats += $"  • 已分配内存: {AllocatedMemory} KB ({(double)AllocatedMemory / totalMemorySize * 100:F1}%)\n";
@@ -281,7 +281,7 @@ namespace MyWpfApp.Algorithms
 
             stats += $"📦 内存块详情:\n";
             stats += $"───────────────────────────────────────────────────────\n";
-            
+
             foreach (var block in memoryBlocks.OrderBy(b => b.StartAddress))
             {
                 string status = block.IsAllocated ? "已分配" : "空闲";

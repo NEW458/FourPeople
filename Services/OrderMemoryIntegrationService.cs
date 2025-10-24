@@ -21,15 +21,15 @@ namespace MyWpfApp.Services
     {
         private readonly OrderManagerModule orderManager;
         private readonly IMemoryAllocationService memoryAllocationService;
-        
+
         // 存储订单ID到内存进程ID的映射
         private readonly Dictionary<int, string> orderToMemoryMap = new();
-        
+
         // 存储内存进程ID到订单ID的反向映射
         private readonly Dictionary<string, int> memoryToOrderMap = new();
 
         public OrderMemoryIntegrationService(
-            OrderManagerModule orderManager, 
+            OrderManagerModule orderManager,
             IMemoryAllocationService memoryAllocationService)
         {
             this.orderManager = orderManager ?? throw new ArgumentNullException(nameof(orderManager));
@@ -66,9 +66,9 @@ namespace MyWpfApp.Services
             // 使用订单的Size作为内存大小需求
             string packageName = $"{order.Name} [订单#{order.OrderID}]";
             bool success = memoryAllocationService.ReceivePackage(
-                packageName, 
-                order.Size, 
-                out string processId, 
+                packageName,
+                order.Size,
+                out string processId,
                 out string allocationMessage
             );
 
@@ -304,6 +304,26 @@ namespace MyWpfApp.Services
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// 获取所有未分配内存的订单（Scene2状态）
+        /// </summary>
+        public List<Order> GetUnallocatedScene2Orders()
+        {
+            var scene2Orders = orderManager.GetOrdersByScene(OrderStatus.Scene2);
+            return scene2Orders
+                .Where(o => !orderToMemoryMap.ContainsKey(o.OrderID))
+                .OrderByDescending(o => o.Priority) // 按优先级排序
+                .ToList();
+        }
+
+        /// <summary>
+        /// 检查订单是否已分配内存
+        /// </summary>
+        public bool IsOrderAllocated(int orderID)
+        {
+            return orderToMemoryMap.ContainsKey(orderID);
         }
 
         /// <summary>

@@ -4,138 +4,363 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="700" d:DesignWidth="1000">
+             d:DesignHeight="700" d:DesignWidth="1000"
+             Background="#FAFAFA">
 
-    <Grid Background="#F8F9FA" Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <!-- 第一部分 -->
-            <RowDefinition Height="Auto"/>
-            <!-- 第二部分 -->
-            <RowDefinition Height="*"/>
-            <!-- 第三部分 -->
-        </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <!-- Material Design 按钮样式 -->
+        <Style x:Key="MaterialButton" TargetType="Button">
+            <Setter Property="Padding" Value="20,10"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" 
+                                CornerRadius="6" 
+                                Padding="{TemplateBinding Padding}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" 
+                                                Color="#000000" Opacity="0.15"/>
+                            </Border.Effect>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-        <!-- ==================== 第一部分：请求队列（左） + 动画显示（右） ==================== -->
-        <Grid Grid.Row="0" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2.5*"/>
-                <ColumnDefinition Width="3*"/>
-            </Grid.ColumnDefinitions>
+        <!-- Material Design 卡片样式 -->
+        <Style x:Key="MaterialCard" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="24"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="16" 
+                                    ShadowDepth="2" 
+                                    Direction="270" 
+                                    Color="#000000" 
+                                    Opacity="0.1"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-            <!-- 左侧请求队列表格 -->
-            <StackPanel Margin="10">
-                <TextBlock Text="包裹运输请求队列"
-                           FontSize="20"
-                           FontWeight="Bold"
-                           Foreground="#2C3E50"
-                           Margin="0,0,0,10"/>
-                <DataGrid x:Name="GridRequestQueue"
-                          AutoGenerateColumns="False"
-                          HeadersVisibility="Column"
-                          Height="220"
-                          Background="#FFFFFF"
-                          BorderBrush="#BDC3C7"
-                          BorderThickness="1"
-                          CanUserAddRows="False"
-                          IsReadOnly="True">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="批次ID" Binding="{Binding BatchID}" Width="80"/>
-                        <DataGridTextColumn Header="所需总资源(车辆,工人,高工)" Binding="{Binding TotalResources}" Width="200"/>
-                        <DataGridTextColumn Header="当前占有资源(车辆,工人,高工)" Binding="{Binding AllocatedResources}" Width="220"/>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </StackPanel>
+        <!-- Material Design 输入框样式 -->
+        <Style x:Key="MaterialTextBox" TargetType="TextBox">
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="BorderBrush" Value="#E0E0E0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
 
-            <!-- 右侧动画与剩余资源显示 -->
-            <Grid Grid.Column="1" Margin="10">
-                <!-- ✅ 给 Canvas 添加 x:Name="CanvasRoute" -->
-                <Canvas x:Name="CanvasRoute" Height="220" Background="#FFFFFF" Margin="0,0,0,10">
-                    <!-- 中继站货架 -->
-                    <Ellipse Width="20" Height="20" Fill="Black" Canvas.Left="70" Canvas.Top="100"/>
-                    <TextBlock Text="中继站货架" Canvas.Left="50" Canvas.Top="125" FontSize="12"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" 
+                  HorizontalScrollBarVisibility="Disabled">
+        <!-- 添加整体外边距 -->
+        <Grid Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <!-- 标题栏 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 请求队列和动画 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 请求提交 -->
+                <RowDefinition Height="Auto"/>
+                <!-- 日志显示 -->
+            </Grid.RowDefinitions>
 
-                    <!-- 虚线段（路线） -->
-                    <Line x:Name="RouteLine" X1="160" Y1="110" X2="580" Y2="110"
-                          Stroke="Gray" StrokeDashArray="5,3" StrokeThickness="2"/>
+            <!-- Material Design 标题栏 - 无色透明磨砂玻璃效果 -->
+            <Border Grid.Row="0" CornerRadius="12,12,0,0" Padding="24,20" Margin="0,0,0,20">
+                <Border.Background>
+                    <SolidColorBrush Color="White" Opacity="0.18"/>
+                </Border.Background>
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Direction="270" 
+                                    Color="#000000" Opacity="0.12"/>
+                </Border.Effect>
 
-                    <!-- 中继站运送点 -->
-                    <Ellipse Width="20" Height="20" Fill="Black" Canvas.Left="150" Canvas.Top="100"/>
-                    <TextBlock Text="中继站运送点" Canvas.Left="125" Canvas.Top="125" FontSize="12"/>
+                <Grid>
+                    <!-- 磨砂玻璃渐变层 -->
+                    <Border CornerRadius="12,12,0,0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="White" Offset="0" />
+                                <GradientStop Color="Transparent" Offset="0.5" />
+                                <GradientStop Color="White" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.Opacity>0.15</Border.Opacity>
+                    </Border>
 
-                    <!-- 派送站 -->
-                    <Ellipse Width="20" Height="20" Fill="Black" Canvas.Left="580" Canvas.Top="100"/>
-                    <TextBlock Text="派送站" Canvas.Left="570" Canvas.Top="125" FontSize="12"/>
+                    <!-- 内容层 -->
+                    <StackPanel Orientation="Horizontal">
+                        <Border Background="White" Width="44" Height="44" CornerRadius="22" Margin="0,0,16,0">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="1" Direction="270" 
+                                                Color="#000000" Opacity="0.2"/>
+                            </Border.Effect>
+                            <TextBlock Text="🏦" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="银行家算法模拟器" 
+                                      FontSize="24" 
+                                      FontWeight="SemiBold" 
+                                      Foreground="#424242">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" 
+                                                    Color="White" Opacity="0.9"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                            <TextBlock Text="Banker's Algorithm - Deadlock Avoidance" 
+                                      FontSize="13" 
+                                      Foreground="#757575" 
+                                      Margin="0,4,0,0">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect BlurRadius="2" ShadowDepth="1" Direction="270" 
+                                                    Color="White" Opacity="0.8"/>
+                                </TextBlock.Effect>
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-                    <TextBlock x:Name="TxtAtDeliveryPoint"
-						   Text="运货点：无批次停留"
-						   FontSize="14"
-						   FontWeight="Bold"
-						   Foreground="DarkBlue"
-						   Canvas.Left="120"
-						   Canvas.Top="140"/>
+            <!-- 请求队列（左） + 动画显示（右） -->
+            <Grid Grid.Row="1" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2.2*"/>
+                    <ColumnDefinition Width="3*"/>
+                </Grid.ColumnDefinitions>
 
+                <!-- 左侧请求队列卡片 -->
+                <Border Grid.Column="0" Style="{StaticResource MaterialCard}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="📦 包裹运输请求队列"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#212121"
+                                   Margin="0,0,0,16"/>
+                        <DataGrid x:Name="GridRequestQueue"
+                                  AutoGenerateColumns="False"
+                                  HeadersVisibility="Column"
+                                  Height="220"
+                                  Background="White"
+                                  BorderBrush="#E0E0E0"
+                                  BorderThickness="1"
+                                  CanUserAddRows="False"
+                                  IsReadOnly="True"
+                                  GridLinesVisibility="Horizontal"
+                                  RowBackground="White"
+                                  AlternatingRowBackground="#F8F9FA">
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="#6200EE"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Padding" Value="12,10"/>
+                                    <Setter Property="FontWeight" Value="Medium"/>
+                                    <Setter Property="FontSize" Value="13"/>
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="批次ID" Binding="{Binding BatchID}" Width="*"/>
+                                <DataGridTextColumn Header="所需总资源" Binding="{Binding TotalResources}" Width="1.3*"/>
+                                <DataGridTextColumn Header="当前占有资源" Binding="{Binding AllocatedResources}" Width="1.3*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
-                </Canvas>
+                <!-- 右侧动画与资源显示卡片 -->
+                <Border Grid.Column="1" Style="{StaticResource MaterialCard}" Margin="10,0,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                <!-- 资源剩余显示 -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock Text="剩余车辆数：" FontWeight="Bold" Margin="0,0,5,0"/>
-                    <TextBlock x:Name="TxtRemainingCars" Text="5" Foreground="#27AE60" FontWeight="Bold" Margin="0,0,20,0"/>
+                        <TextBlock Grid.Row="0" 
+                                   Text="🚚 运输路线可视化" 
+                                   FontSize="18" 
+                                   FontWeight="SemiBold" 
+                                   Foreground="#212121"
+                                   Margin="0,0,0,16"/>
 
-                    <TextBlock Text="剩余工人数：" FontWeight="Bold" Margin="0,0,5,0"/>
-                    <TextBlock x:Name="TxtRemainingWorkers" Text="5" Foreground="#27AE60" FontWeight="Bold" Margin="0,0,20,0"/>
+                        <!-- Canvas动画区域 - 使用Viewbox保持居中 -->
+                        <Border Grid.Row="1" 
+                                Background="#F8F9FA" 
+                                Margin="0,0,0,16"
+                                Height="220">
+                            <Viewbox Stretch="Uniform" 
+                                     HorizontalAlignment="Center" 
+                                     VerticalAlignment="Center">
+                                <Canvas x:Name="CanvasRoute" 
+                                        Width="660" 
+                                        Height="180">
+                                    <!-- 中继站货架 -->
+                                    <Ellipse Width="20" Height="20" Fill="#A8DADC" Canvas.Left="70" Canvas.Top="80">
+                                        <Ellipse.Effect>
+                                            <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" 
+                                                            Color="#A8DADC" Opacity="0.4"/>
+                                        </Ellipse.Effect>
+                                    </Ellipse>
+                                    <TextBlock Text="中继站货架" Canvas.Left="40" Canvas.Top="105" FontSize="12" FontWeight="Medium" Foreground="#424242"/>
 
-                    <TextBlock Text="剩余高级工人数：" FontWeight="Bold" Margin="0,0,5,0"/>
-                    <TextBlock x:Name="TxtRemainingAdvanced" Text="3" Foreground="#27AE60" FontWeight="Bold"/>
-                </StackPanel>
+                                    <!-- 虚线段（路线） -->
+                                    <Line x:Name="RouteLine" X1="160" Y1="90" X2="580" Y2="90"
+                                          Stroke="#BDBDBD" StrokeDashArray="5,3" StrokeThickness="2"/>
+
+                                    <!-- 中继站运送点 -->
+                                    <Ellipse Width="20" Height="20" Fill="#F4A7B9" Canvas.Left="150" Canvas.Top="80">
+                                        <Ellipse.Effect>
+                                            <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" 
+                                                            Color="#F4A7B9" Opacity="0.4"/>
+                                        </Ellipse.Effect>
+                                    </Ellipse>
+                                    <TextBlock Text="中继站运送点" Canvas.Left="115" Canvas.Top="105" FontSize="12" FontWeight="Medium" Foreground="#424242"/>
+
+                                    <!-- 派送站 -->
+                                    <Ellipse Width="20" Height="20" Fill="#B4E7CE" Canvas.Left="580" Canvas.Top="80">
+                                        <Ellipse.Effect>
+                                            <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" 
+                                                            Color="#B4E7CE" Opacity="0.4"/>
+                                        </Ellipse.Effect>
+                                    </Ellipse>
+                                    <TextBlock Text="派送站" Canvas.Left="570" Canvas.Top="105" FontSize="12" FontWeight="Medium" Foreground="#424242"/>
+
+                                    <TextBlock x:Name="TxtAtDeliveryPoint"
+                                               Text="运货点：无批次停留"
+                                               FontSize="13"
+                                               FontWeight="Medium"
+                                               Foreground="#6200EE"
+                                               Canvas.Left="105"
+                                               Canvas.Top="130"/>
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+
+                        <!-- 资源剩余显示 -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="#E3F2FD" CornerRadius="8" Padding="12" Margin="0,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Text="🚗 剩余车辆" FontSize="12" Foreground="#1565C0" FontWeight="Medium"/>
+                                    <TextBlock x:Name="TxtRemainingCars" Text="5" FontSize="20" FontWeight="Bold" Foreground="#0D47A1" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Background="#FFF3E0" CornerRadius="8" Padding="12" Margin="3,0">
+                                <StackPanel>
+                                    <TextBlock Text="👷 剩余工人" FontSize="12" Foreground="#E65100" FontWeight="Medium"/>
+                                    <TextBlock x:Name="TxtRemainingWorkers" Text="5" FontSize="20" FontWeight="Bold" Foreground="#BF360C" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Background="#E8F5E9" CornerRadius="8" Padding="12" Margin="6,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="⭐ 高级工人" FontSize="12" Foreground="#2E7D32" FontWeight="Medium"/>
+                                    <TextBlock x:Name="TxtRemainingAdvanced" Text="3" FontSize="20" FontWeight="Bold" Foreground="#1B5E20" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Border>
             </Grid>
+
+            <!-- 请求提交模块 -->
+            <Border Grid.Row="2" Style="{StaticResource MaterialCard}" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="➕ 发送模拟请求" 
+                               FontSize="18" 
+                               FontWeight="SemiBold" 
+                               Foreground="#212121" 
+                               Margin="0,0,0,16"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,0">
+                            <TextBlock Text="批次ID" VerticalAlignment="Center" FontSize="14" Foreground="#616161" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtBatchID" Width="80" Text="1" Style="{StaticResource MaterialTextBox}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,16,0">
+                            <TextBlock Text="车辆数" VerticalAlignment="Center" FontSize="14" Foreground="#616161" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtCarCount" Width="80" Text="2" Style="{StaticResource MaterialTextBox}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,16,0">
+                            <TextBlock Text="工人数" VerticalAlignment="Center" FontSize="14" Foreground="#616161" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtWorkerCount" Width="80" Text="3" Style="{StaticResource MaterialTextBox}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,16,0">
+                            <TextBlock Text="高级工人数" VerticalAlignment="Center" FontSize="14" Foreground="#616161" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtAdvancedWorkerCount" Width="80" Text="1" Style="{StaticResource MaterialTextBox}"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="4"
+                                x:Name="BtnSendRequest"
+                                Content="🚀 发送模拟请求"
+                                Background="#6200EE"
+                                Style="{StaticResource MaterialButton}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 日志显示 -->
+            <Border Grid.Row="3" Style="{StaticResource MaterialCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="📋 系统日志" 
+                               FontSize="18" 
+                               FontWeight="SemiBold" 
+                               Foreground="#212121"
+                               Margin="0,0,0,12"/>
+
+                    <Border Grid.Row="1"
+                            Background="#F8F9FA" 
+                            CornerRadius="8"
+                            BorderBrush="#E0E0E0"
+                            BorderThickness="1">
+                        <ScrollViewer Height="280" 
+                                      HorizontalScrollBarVisibility="Auto" 
+                                      VerticalScrollBarVisibility="Auto">
+                            <TextBox x:Name="TxtLog"
+                                     FontSize="13"
+                                     FontFamily="Consolas"
+                                     TextWrapping="Wrap"
+                                     IsReadOnly="True"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="#37474F"
+                                     Padding="16"/>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </Border>
         </Grid>
-
-        <!-- ==================== 第二部分：请求提交模块 ==================== -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="10,0,0,20">
-            <TextBlock Text="批次ID：" VerticalAlignment="Center"/>
-            <TextBox x:Name="TxtBatchID" Width="80" Margin="5,0,10,0" Text="1"/>
-
-            <TextBlock Text="车辆数：" VerticalAlignment="Center"/>
-            <TextBox x:Name="TxtCarCount" Width="80" Margin="5,0,10,0" Text="2"/>
-
-            <TextBlock Text="工人数：" VerticalAlignment="Center"/>
-            <TextBox x:Name="TxtWorkerCount" Width="80" Margin="5,0,10,0" Text="3"/>
-
-            <TextBlock Text="高级工人数：" VerticalAlignment="Center"/>
-            <TextBox x:Name="TxtAdvancedWorkerCount" Width="80" Margin="5,0,10,0" Text="1"/>
-
-            <Button x:Name="BtnSendRequest"
-                    Content="发送模拟请求"
-                    Background="#3498DB"
-                    Foreground="White"
-                    BorderThickness="0"
-                    Padding="10,5"
-                    Margin="10,0,0,0"
-                    Cursor="Hand"/>
-        </StackPanel>
-
-        <!-- ==================== 第三部分：日志显示 ==================== -->
-        <StackPanel Grid.Row="2" Margin="10,0,10,0">
-            <TextBlock Text="系统日志"
-                       FontSize="18"
-                       FontWeight="Bold"
-                       Foreground="#2C3E50"
-                       Margin="0,0,0,10"/>
-            <ScrollViewer Height="250" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <TextBox x:Name="TxtLog"
-                         FontSize="13"
-                         TextWrapping="Wrap"
-                         IsReadOnly="True"
-                         VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Auto"
-                         Background="#ECF0F1"
-                         BorderBrush="#BDC3C7"
-                         BorderThickness="1"
-                         Margin="5"/>
-            </ScrollViewer>
-        </StackPanel>
-
-    </Grid>
+    </ScrollViewer>
 </UserControl>

@@ -3,7 +3,7 @@ using System;
 namespace MyWpfApp.Models
 {
     /// <summary>
-    /// å†…å­˜å—ç±»ï¼Œç”¨äºå†…å­˜ç®¡ç†ç®—æ³•
+    /// ÄÚ´æ¿éÀà£¬ÓÃÓÚÄÚ´æ¹ÜÀíËã·¨
     /// </summary>
     public class MemoryBlock
     {
@@ -26,9 +26,9 @@ namespace MyWpfApp.Models
 
         public override string ToString()
         {
-            return IsAllocated 
-                ? $"[{StartAddress}-{EndAddress}] å·²åˆ†é…ç»™ {ProcessId} (å¤§å°: {Size})"
-                : $"[{StartAddress}-{EndAddress}] ç©ºé—² (å¤§å°: {Size})";
+            return IsAllocated
+                ? $"[{StartAddress}-{EndAddress}] ÒÑ·ÖÅä¸ø {ProcessId} (´óĞ¡: {Size})"
+                : $"[{StartAddress}-{EndAddress}] ¿ÕÏĞ (´óĞ¡: {Size})";
         }
     }
 }

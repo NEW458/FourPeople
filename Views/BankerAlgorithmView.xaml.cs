@@ -8,19 +8,18 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 // ======================== 对接守护进程模块 ========================
-using MyWpfApp.Models;  // ✅ 添加命名空间引用
-
-
-
+using MyWpfApp.Core;  // 添加命名空间引用
 
 namespace MyWpfApp.Views
 {
     public partial class BankerAlgorithmView : UserControl
     {
+        private OrderManagerModule orderManager = DaemonProcess.GetInstance().OrderManager;  // 守护进程实例
+
         // ======================== 资源池 ========================
-        private int totalCars = 5;
-        private int totalWorkers = 5;
-        private int totalAdvanced = 3;
+        private int totalCars;
+        private int totalWorkers;
+        private int totalAdvanced;
 
         private int remainingCars;
         private int remainingWorkers;
@@ -31,8 +30,6 @@ namespace MyWpfApp.Views
 
         // 新增：记录每个批次对应的订单ID列表（类成员）
         private Dictionary<int, List<int>> batchToOrderMap = new Dictionary<int, List<int>>();
-
-        private OrderManagerModule orderManager = new();  // 守护进程实例
 
         // ======================== 银行家算法矩阵 ========================
         private List<ProcessInfo> processList = new();
@@ -51,33 +48,33 @@ namespace MyWpfApp.Views
             InitUI();
         }
 
-
-        // ======================== 界面初始化 =========
-        private void InitUI()
+        public void InitBanker()
         {
+            totalCars = orderManager.GetAvailableCars().Count;
+            totalWorkers = orderManager.GetAvailableWorkers().Count;
+            totalAdvanced = orderManager.GetAvailableGoodWorkers().Count;
             remainingCars = totalCars;
             remainingWorkers = totalWorkers;
             remainingAdvanced = totalAdvanced;
 
-            // ? 修复关键点：初始化银行家算法可用资源数组
+            // 初始化银行家算法可用资源数组
             Available = new int[] { totalCars, totalWorkers, totalAdvanced };
+
+
+
+            UpdateRemainingResources();
+            //AppendLog($"可用资源 ({Available[0]}, {Available[1]}, {Available[2]})");
+        }
+
+        // ======================== 界面初始化 =========
+        private void InitUI()
+        {
+            InitBanker();
 
             GridRequestQueue.ItemsSource = requestList;
             BtnSendRequest.Click += BtnSendRequest_Click;
 
-            UpdateRemainingResources();
-            AppendLog($"可用资源 ({Available[0]}, {Available[1]}, {Available[2]})");
-
             StartPeriodicLog();
-            // 初始化车辆、工人资源（示例）
-            for (int i = 1; i <= totalCars; i++)
-                orderManager.AddCar(new Car { CarID = i, Status = CarStatus.Useful });
-
-            for (int i = 1; i <= totalWorkers; i++)
-                orderManager.AddWorker(new Worker { WorkerID = i, WorkerStatus = true });
-
-            for (int i = 1; i <= totalAdvanced; i++)
-                orderManager.AddGoodWorker(new GoodWorker { GoodWorkerID = i, GoodWorkerStatus = true });
 
             //AppendLog("✅ 已初始化守护进程资源池。");
 
@@ -284,7 +281,7 @@ namespace MyWpfApp.Views
             };
 
             Canvas.SetLeft(circle, 150);
-            Canvas.SetTop(circle, 100);
+            Canvas.SetTop(circle, 80);  // 调整Y坐标适应新布局
             CanvasRoute.Children.Add(circle);
 
             // ✅ 新增：在圆形上方显示批次ID
@@ -296,7 +293,7 @@ namespace MyWpfApp.Views
                 FontWeight = FontWeights.Bold
             };
             Canvas.SetLeft(label, 150);
-            Canvas.SetTop(label, 80); // 比圆形稍高一点
+            Canvas.SetTop(label, 60); // 比圆形稍高一点
 
             CanvasRoute.Children.Add(label);
 
@@ -304,7 +301,6 @@ namespace MyWpfApp.Views
             batchCircles[batchID] = circle;
             circle.Tag = label;
         }
-
 
         // ======================== 动画圆形移动 =========
         private void SimulateBatchMovement(int batchID, int step)
@@ -415,9 +411,6 @@ namespace MyWpfApp.Views
             var p = processList.FirstOrDefault(p => p.ID == batchID);
             if (p == null) return;
 
-            for (int i = 0; i < 3; i++)
-                Available[i] += p.Allocation[i];
-
             // ===========================================================
             // ✅ 同步释放到守护进程资源池
             // ===========================================================
@@ -433,7 +426,18 @@ namespace MyWpfApp.Views
                 .ToList();
 
             foreach (var car in workingCars)
+            {
                 orderManager.UpdateCarStatus(car.CarID, CarStatus.Useful);
+                car.BatteryLevel -= 10; // 车辆耗电量
+                if (car.BatteryLevel <= 0)
+                {
+                    car.Status = CarStatus.Waiting;
+                    AppendLog($"车辆{car.CarID} 电量耗尽，回到等待区。");
+                }
+                else
+                    Available[0]++;
+            }
+
 
             var busyWorkers = orderManager.GetAvailableWorkers()
                 .Concat(orderManager.GetAllWorkers()?.Where(w => !w.WorkerStatus) ?? Enumerable.Empty<Worker>())
@@ -453,7 +457,11 @@ namespace MyWpfApp.Views
             foreach (var goodWorker in busyGoodWorkers)
                 orderManager.UpdateGoodWorkerStatus(goodWorker.GoodWorkerID, true);
 
-            // ? 修复关键：资源释放后更新矩阵与UI，允许其他批次继续请求
+            for (int i = 1; i < 3; i++)
+                Available[i] += p.Allocation[i];
+
+
+            // 资源释放后更新矩阵与UI，允许其他批次继续请求
             processList.Remove(p);
             requestList.RemoveAll(r => r.BatchID == batchID);
             GridRequestQueue.Items.Refresh();
@@ -462,7 +470,7 @@ namespace MyWpfApp.Views
 
             AppendLog($"批次{batchID} 资源已释放。可用资源: ({Available[0]}, {Available[1]}, {Available[2]})");
 
-            // ? 修复关键：允许其他批次继续请求
+            // 允许其他批次继续请求
             HandleOldRequest();
 
         }
@@ -567,7 +575,7 @@ namespace MyWpfApp.Views
 
             if (scene3Orders.Count == 0)
             {
-                AppendLog("⚠️ 没有场景三订单可转换。");
+                //AppendLog("⚠️ 没有场景三订单可转换。");
                 return;
             }
 
@@ -591,7 +599,7 @@ namespace MyWpfApp.Views
 
             foreach (var order in newOrders)
             {
-                int a = Math.Max(1, order.Size / 3);
+                int a = Math.Max(1, order.Size / 30);
                 int b = Math.Max(1, order.Weight / 30);
                 // 示例算法：根据订单参数估算资源需求
                 if(carTrueNeed+a<=totalCars && workerTrueNeed+b<=totalWorkers)

@@ -31,26 +31,26 @@ namespace MyWpfApp.Core
                 Console.WriteLine($"[ERROR] 写入日志文件失败: {ex.Message}");
             }
 
-            // 通过消息总线发布到对应的事件
+            // 通过消息总线发布带时间戳的完整条目（保证前端/订阅者可以接收到完整信息）
             switch (type)
             {
                 case LogType.Status:
-                    _broker.PublishStatus(message);
+                    _broker.PublishStatus(logEntry);
                     break;
                 case LogType.Order:
-                    _broker.PublishOrderEvent(message);
+                    _broker.PublishOrderEvent(logEntry);
                     break;
                 case LogType.Resource:
-                    _broker.PublishResourceEvent(message);
+                    _broker.PublishResourceEvent(logEntry);
                     break;
                 case LogType.Algorithm:
-                    _broker.PublishAlgorithmEvent(message);
+                    _broker.PublishAlgorithmEvent(logEntry);
                     break;
                 case LogType.Error:
-                    _broker.PublishError(message);
+                    _broker.PublishError(logEntry);
                     break;
                 default:
-                    _broker.PublishLog(message);
+                    _broker.PublishLog(logEntry);
                     break;
             }
         }

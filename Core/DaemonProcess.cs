@@ -10,7 +10,7 @@ namespace MyWpfApp.Core
     {
         private static readonly Lazy<DaemonProcess> instance = new(() => new DaemonProcess());
         public static DaemonProcess Instance => instance.Value;
-
+        public static bool IsInitialized { get; private set; } = false;
         private readonly LogManagerModule logger;
         private readonly MessageBroker broker = new();
         private readonly OrderManagerModule orderManager = new();
@@ -25,12 +25,58 @@ namespace MyWpfApp.Core
         private DaemonProcess()
         {
             logger = new LogManagerModule(broker);
-            InitializeSystem();
+
+            // 订阅 OrderManagerModule 的实时变化事件，保证每次变化都会被记录
+            orderManager.OrderAdded += (s, e) =>
+            {
+                var o = e.Order;
+                logger.Log($"[OrderAdded] 订单新增: {o.OrderID}-{o.Name} 状态:{o.Status} 优先级:{o.Priority} 大小:{o.Size} 重量:{o.Weight} 坐标:({o.x},{o.y})->({o.destinationx},{o.destinationy})",
+                           LogType.Order);
+            };
+
+            orderManager.OrderUpdated += (s, e) =>
+            {
+                logger.Log($"[OrderUpdated] {e.Details}", LogType.Order);
+            };
+
+            orderManager.ResourcesAllocated += (s, e) =>
+            {
+                logger.Log($"[ResourcesAllocated] 订单 {e.OrderId} 分配资源 - 车辆:[{(e.CarIds == null ? "" : string.Join(",", e.CarIds))}] 工人:[{(e.WorkerIds == null ? "" : string.Join(",", e.WorkerIds))}] 详情:{e.Details}",
+                           LogType.Resource);
+            };
+
+            orderManager.ResourcesReleased += (s, e) =>
+            {
+                logger.Log($"[ResourcesReleased] {e.Details}", LogType.Resource);
+                // activeOrders 在释放资源时可能减少
+                activeOrders = Math.Max(0, activeOrders - 1);
+            };
+
+            orderManager.CarStatusChanged += (s, e) =>
+            {
+                logger.Log($"[CarStatus] 车辆 {e.CarId} 状态变更: {e.OldStatus} → {e.NewStatus}", LogType.Resource);
+            };
+
+            orderManager.WorkerStatusChanged += (s, e) =>
+            {
+                logger.Log($"[WorkerStatus] 工人 {e.WorkerId} 状态变更: {(e.OldStatus ? "空闲" : "忙碌")} → {(e.NewStatus ? "空闲" : "忙碌")}", LogType.Resource);
+            };
+
+            orderManager.GoodWorkerStatusChanged += (s, e) =>
+            {
+                logger.Log($"[GoodWorkerStatus] 优质工人 {e.WorkerId} 状态变更: {(e.OldStatus ? "空闲" : "忙碌")} → {(e.NewStatus ? "空闲" : "忙碌")}", LogType.Resource);
+            };
         }
 
         public MessageBroker Broker => broker;
         public OrderManagerModule OrderManager => orderManager;
         public bool IsRunning => isRunning;
+
+        //获取类的实例
+        public static DaemonProcess GetInstance()
+        {
+            return Instance;
+        }
 
         private void InitializeSystem()
         {
@@ -39,7 +85,7 @@ namespace MyWpfApp.Core
             // 初始化车辆
             for (int i = 1; i <= 5; i++)
             {
-                orderManager.AddCar(new Car { CarID = i, Status = CarStatus.Useful, WorkStatus = 0 });
+                orderManager.AddCar(new Car { CarID = i, Status = CarStatus.Useful, BatteryLevel = 100, WorkStatus = 0 });
             }
 
             // 初始化工人
@@ -60,6 +106,11 @@ namespace MyWpfApp.Core
         public void Start()
         {
             if (isRunning) return;
+            if (!IsInitialized)
+            {
+                InitializeSystem();
+                IsInitialized = true;
+            }
 
             cts = new CancellationTokenSource();
             isRunning = true;
@@ -99,7 +150,7 @@ namespace MyWpfApp.Core
                     // 3. 资源状态监控
                     MonitorResourceStatus();
 
-                    // 4. 订单状态更新
+                    // 4. 订单状态更新（快照比对）
                     UpdateOrderStatus();
 
                     await Task.Delay(2000, token);
@@ -113,10 +164,16 @@ namespace MyWpfApp.Core
 
         private void UpdateSystemStatus()
         {
+            // 从 orderManager 的列表直接计算数量，保证信息实时准确
+            var totalOrders = orderManager.GetAllOrders().Count;
+            var activeOrdersCount = orderManager.GetAllOrders().Count(o =>
+                o.AssignedCarId != -1 || o.AssignedWorkerId != -1 || o.AssignedGoodWorkerId != -1);
+
             var availableCars = orderManager.GetAvailableCars().Count;
             var availableWorkers = orderManager.GetAvailableWorkers().Count;
+            var availableGoodWorkers = orderManager.GetAvailableGoodWorkers().Count;
 
-            string status = $"[{DateTime.Now:HH:mm:ss}] 系统运行中 - 总订单:{totalOrdersGenerated} 活跃订单:{activeOrders} 可用车辆:{availableCars} 空闲工人:{availableWorkers}";
+            string status = $"[{DateTime.Now:HH:mm:ss}] 系统运行中 - 总订单:{totalOrders} 活跃订单:{activeOrdersCount} 可用车辆:{availableCars} 空闲工人:{availableWorkers} 优质工人:{availableGoodWorkers}";
             logger.Log(status, LogType.Status);
         }
 
@@ -137,11 +194,14 @@ namespace MyWpfApp.Core
             var availableWorkers = orderManager.GetAvailableWorkers();
             var availableGoodWorkers = orderManager.GetAvailableGoodWorkers();
 
-            // 每10个周期记录一次详细资源状态
+            // 直接从列表获取活跃订单数
+            var activeOrdersCount = orderManager.GetAllOrders().Count(o =>
+                o.AssignedCarId != -1 || o.AssignedWorkerId != -1 || o.AssignedGoodWorkerId != -1);
+
+            // 每20秒周期记录一次详细资源状态
             if (DateTime.Now.Second % 20 == 0)
             {
-                logger.Log($"资源统计 - 可用车辆:{availableCars.Count} 空闲工人:{availableWorkers.Count} " +
-                          $"优质工人:{availableGoodWorkers.Count} 活跃订单:{activeOrders}",
+                logger.Log($"资源统计 - 可用车辆:{availableCars.Count} 空闲工人:{availableWorkers.Count} 优质工人:{availableGoodWorkers.Count} 活跃订单:{activeOrdersCount}",
                           LogType.Resource);
             }
         }
@@ -252,10 +312,14 @@ namespace MyWpfApp.Core
 
         public SystemSnapshot GetSystemSnapshot()
         {
+            var total = orderManager.GetAllOrders().Count;
+            var active = orderManager.GetAllOrders().Count(o =>
+                o.AssignedCarId != -1 || o.AssignedWorkerId != -1 || o.AssignedGoodWorkerId != -1);
+
             return new SystemSnapshot
             {
-                TotalOrders = totalOrdersGenerated,
-                ActiveOrders = activeOrders,
+                TotalOrders = total,
+                ActiveOrders = active,
                 Timestamp = DateTime.Now,
                 AvailableCars = orderManager.GetAvailableCars().Count,
                 AvailableWorkers = orderManager.GetAvailableWorkers().Count,
@@ -328,4 +392,3 @@ namespace MyWpfApp.Core
         }
     }
 }
-
